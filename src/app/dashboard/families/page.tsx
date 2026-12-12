@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FamilyPlayersDialog } from '@/components/operations/FamilyPlayersDialog';
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,7 @@ export default function FamiliesPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Family | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [rosterFamily, setRosterFamily] = useState<Family | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -182,7 +184,7 @@ export default function FamiliesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Families</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Keep your family directory up to date. Add new families, update their details or retire families that no longer play.
+            Manage families and their players. Add players or move them to the correct family.
           </p>
         </div>
         <Button onClick={() => setDraft({ ...EMPTY_DRAFT })}>
@@ -267,6 +269,10 @@ export default function FamiliesPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          <Button variant="outline" size="sm" onClick={() => setRosterFamily(family)}>
+                            <Users className="w-4 h-4 mr-2" />Players
+                            <span className="sr-only"> in {family.name}</span>
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -307,6 +313,7 @@ export default function FamiliesPage() {
       </Card>
 
       {/* Add / edit */}
+      {rosterFamily && <FamilyPlayersDialog key={rosterFamily.id} family={rosterFamily} families={families} onClose={() => setRosterFamily(null)} />}
       <Dialog open={draft !== null} onOpenChange={open => !open && setDraft(null)}>
         <DialogContent>
           <DialogHeader>
