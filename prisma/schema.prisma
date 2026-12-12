@@ -199,6 +199,7 @@ model matches {
   championship_id    BigInt // Championship this match belongs to
   team_a_score       Int?
   team_b_score       Int?
+  statistics_not_recorded Boolean @default(false)
   sport_type         SportType // Sport type for the match
   gender             Gender? // Gender for the match (male/female)
   match_time         DateTime? // Scheduled date and time for the match (nullable)

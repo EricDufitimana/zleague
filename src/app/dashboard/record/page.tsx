@@ -12,6 +12,7 @@ import { CheckCircle, AlertCircle, Loader2, Plus, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { restoreTeamScores } from '@/lib/restore-match-scores';
 import { FixturePicker } from '@/components/operations/FixturePicker';
+import { FinalScoreForm } from '@/components/operations/FinalScoreForm';
 import { gradeBadgeClasses, isTeamStatsOnlyGrade } from '@/lib/grades';
 
 import Link from 'next/link';
@@ -34,6 +35,7 @@ interface Team {
 }
 
 interface Match {
+  statistics_not_recorded?: boolean;
   id: number;
   team_a_id: number;
   team_b_id: number;
@@ -85,6 +87,7 @@ export default function RecordPage() {
   const loadedFixture = useRef('');
   const [loadingExisting, setLoadingExisting] = useState(false);
   const [existingError, setExistingError] = useState('');
+  const [finalScoreOnly, setFinalScoreOnly] = useState(false);
   const [selectedChampionship, setSelectedChampionship] = useState<string>("");
   const [allMatches, setAllMatches] = useState<Match[]>([]); // Store all matches from all championships
   const [matches, setMatches] = useState<Match[]>([]); // Filtered matches based on selected championship
@@ -226,6 +229,7 @@ export default function RecordPage() {
       const match = matches.find(m => m.id.toString() === selectedMatch);
       if (match) {
         setSelectedMatchData(match);
+        setFinalScoreOnly(!!match.statistics_not_recorded);
         
         // Reset form data
         setBasketballScores({
@@ -254,7 +258,7 @@ export default function RecordPage() {
         fetchPlayers(match.team_a_id, match.team_b_id, version);
         
         // If match is already played, load existing data
-        if (match.status === 'played' || match.status === 'live') {
+        if (!match.statistics_not_recorded && (match.status === 'played' || match.status === 'live')) {
           loadExistingMatchData(match.id, match, version);
         }
       }
@@ -901,6 +905,7 @@ export default function RecordPage() {
         team_b_score: teamBScore,
         penalty_score: penaltyScoreData
       };
+      if (selectedMatchData.statistics_not_recorded) matchUpdateBody.statistics_not_recorded = false;
       
       if (penaltyScoreData) {
         matchUpdateBody.penalty_score = penaltyScoreData;
@@ -1106,7 +1111,18 @@ export default function RecordPage() {
       {loadingExisting && <p className="op-caption" role="status">Restoring the saved scores and participants…</p>}
       {existingError && selectedMatchData && <div className="op-error" role="alert">{existingError} <button className="underline" onClick={() => loadExistingMatchData(selectedMatchData.id, selectedMatchData, loadVersion.current)}>Retry loading saved result</button></div>}
       {/* Match Details and Recording Form */}
-      {selectedMatchData && selectedMatchData.teamA && selectedMatchData.teamB && (
+      {selectedMatchData?.teamA && selectedMatchData?.teamB && <div className="flex flex-wrap gap-3">
+        <Button type="button" variant={finalScoreOnly ? 'outline' : 'default'} disabled={isSubmitting} aria-pressed={!finalScoreOnly} onClick={() => setFinalScoreOnly(false)}>Record scores & player stats</Button>
+        <Button type="button" variant={finalScoreOnly ? 'default' : 'outline'} disabled={isSubmitting || loadingExisting} aria-pressed={finalScoreOnly} onClick={() => setFinalScoreOnly(true)}>Forgot to record score</Button>
+      </div>}
+      {selectedMatchData?.teamA && selectedMatchData?.teamB && finalScoreOnly && <FinalScoreForm key={selectedMatchData.id} match={selectedMatchData} onBusy={setIsSubmitting} onSaved={async () => {
+        setSelectedMatch(''); setSelectedMatchData(null); setFinalScoreOnly(false);
+        setMessage({ type: 'success', text: 'Final score saved successfully!' });
+        await cache.invalidateQueries({ queryKey: ['admin-matches'] });
+        await cache.invalidateQueries({ queryKey: ['design-lab-matches'] });
+        await cache.invalidateQueries({ queryKey: ['design-lab-bracket'] });
+      }} />}
+      {selectedMatchData && selectedMatchData.teamA && selectedMatchData.teamB && !finalScoreOnly && (
         <fieldset className="space-y-6" disabled={isSubmitting || loadingExisting || !!existingError}>
           <legend className="sr-only">Match result details</legend>
                 {/* Winner Selection */}

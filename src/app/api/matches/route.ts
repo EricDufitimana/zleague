@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { validateDecisiveResult } from '@/lib/group-stage';
 import { requireScoreAdmin } from '@/lib/match-write-guard';
+import { finalScoreResult } from '@/lib/final-score';
 
 // Tournament status hierarchy based on your schema
 const TOURNAMENT_STATUSES = {
@@ -580,7 +581,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     console.log('🔧 PATCH /api/matches - Request body:', body);
     
-    const { match_id, match_time, status, winner_id, team_a_score, team_b_score, penalty_score } = body;
+    const { match_id, match_time, status, winner_id, team_a_score, team_b_score, penalty_score, statistics_not_recorded } = body;
 
     if (!match_id) {
       console.log('❌ PATCH /api/matches - Missing match_id');
@@ -649,6 +650,26 @@ export async function PATCH(request: NextRequest) {
 
       // Build update object
       const updateData: any = {};
+
+      if (statistics_not_recorded !== undefined) {
+        if (typeof statistics_not_recorded !== 'boolean') {
+          return NextResponse.json({ error: 'Invalid statistics recording status.' }, { status: 400 });
+        }
+        if (statistics_not_recorded) {
+          try {
+            if (status !== 'played') throw new Error('A final-score-only result must be completed.');
+            finalScoreResult(currentMatch, team_a_score, team_b_score, penalty_score ?? null);
+          } catch (error) {
+            return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid final score.' }, { status: 400 });
+          }
+          // Never discard or hide statistics that have already been saved.
+          const table = `${currentMatch.sport_type}_scores`;
+          const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('match_id', match_id);
+          if (error) return NextResponse.json({ error: 'Could not check existing statistics. Please retry.' }, { status: 500 });
+          if (count) return NextResponse.json({ error: 'This game already has saved statistics. Use the full recorder to edit its result.' }, { status: 409 });
+        }
+        updateData.statistics_not_recorded = statistics_not_recorded;
+      }
       
       if (match_time !== undefined) {
         updateData.match_time = match_time;

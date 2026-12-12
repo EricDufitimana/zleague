@@ -7,6 +7,7 @@ export type StatusFilter = 'all' | 'live' | 'upcoming' | 'played';
 export type Palette = 'orvena' | 'electric' | 'courtside';
 export interface Team { id: number; name: string; grade: string; gender?: string }
 export interface Match {
+  statistics_not_recorded?: boolean;
   preview?: boolean;
   id: number; sport_type: Sport; status: string; team_a_id: number; team_b_id: number;
   teamA: Team; teamB: Team; team_a_score: number | null; team_b_score: number | null;
